@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>止まる所の下見｜AIに任せる前に、どこで止めるかを数えるページ</title>
+<meta name="description" content="自分の仕事の工程を1行ずつ貼ると、AIに勝手に進めさせてよい工程と、人が見るべき工程を分けて数えます。入力は外に送りません。">
+<style>
+:root{
+  --mint:#3fbfa4; --mint-dark:#17715f; --mint-pale:#e9f7f3;
+  --ink:#10211d; --sub:#5b6b66; --line:#d7e4e0; --bg:#f6fbf9;
+  --stop:#b91c1c; --go:#15803d;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);
+  font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Noto Sans JP","Yu Gothic",sans-serif;
+  line-height:1.75;-webkit-text-size-adjust:100%}
+.wrap{max-width:760px;margin:0 auto;padding:0 18px 72px}
+header{background:linear-gradient(160deg,#0d3b33,#17715f 60%,#2a9d85);color:#fff;padding:34px 0 30px;margin-bottom:26px}
+header .wrap{padding-bottom:0}
+h1{font-size:26px;line-height:1.4;margin:0 0 10px;letter-spacing:-.01em}
+header p{margin:0;font-size:14.5px;color:#cdeae2}
+.badge{display:inline-block;background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.35);
+  border-radius:999px;padding:3px 11px;font-size:12px;margin-bottom:12px}
+h2{font-size:19px;margin:34px 0 12px;padding-left:11px;border-left:5px solid var(--mint)}
+textarea{width:100%;min-height:190px;padding:13px;border:1.5px solid var(--line);border-radius:10px;
+  font-size:15px;line-height:1.85;font-family:inherit;background:#fff;resize:vertical}
+textarea:focus{outline:none;border-color:var(--mint)}
+.row{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px;align-items:center}
+button{background:var(--mint-dark);color:#fff;border:0;border-radius:9px;padding:12px 22px;
+  font-size:15.5px;font-weight:700;cursor:pointer;font-family:inherit}
+button:hover{background:#0f5a4b}
+button.sub{background:#fff;color:var(--mint-dark);border:1.5px solid var(--mint)}
+.note{font-size:12.5px;color:var(--sub);margin-top:9px}
+.kekka{margin-top:22px;display:none}
+.meter{background:#fff;border:1.5px solid var(--line);border-radius:12px;padding:17px 18px;margin-bottom:16px}
+.big{font-size:36px;font-weight:800;letter-spacing:-.02em;line-height:1.1}
+.big small{font-size:15px;font-weight:600;color:var(--sub);margin-left:6px}
+.bar{height:11px;border-radius:999px;background:#e3ece9;overflow:hidden;margin:13px 0 9px;display:flex}
+.bar i{display:block;height:100%}
+.bar i.go{background:var(--mint)}
+.bar i.stop{background:#e8747a}
+.legend{font-size:12.5px;color:var(--sub)}
+.legend b{color:var(--ink)}
+ul.list{list-style:none;padding:0;margin:0}
+ul.list li{background:#fff;border:1.5px solid var(--line);border-left-width:5px;border-radius:9px;
+  padding:12px 14px;margin-bottom:9px}
+ul.list li.stop{border-left-color:var(--stop)}
+ul.list li.go{border-left-color:var(--mint)}
+.tag{display:inline-block;font-size:11.5px;font-weight:700;border-radius:5px;padding:2px 8px;margin-right:7px;vertical-align:2px}
+.tag.stop{background:#fdecec;color:var(--stop)}
+.tag.go{background:var(--mint-pale);color:var(--mint-dark)}
+.gyo{font-size:15px}
+.riyuu{font-size:13px;color:var(--sub);margin-top:6px;padding-top:6px;border-top:1px dashed var(--line)}
+.riyuu b{color:var(--ink)}
+table{width:100%;border-collapse:collapse;background:#fff;font-size:13.5px;border:1.5px solid var(--line);border-radius:10px;overflow:hidden}
+th,td{text-align:left;padding:9px 11px;border-bottom:1px solid var(--line);vertical-align:top}
+th{background:var(--mint-pale);font-size:12.5px;white-space:nowrap}
+tr:last-child td{border-bottom:0}
+.box{background:#fff;border:1.5px solid var(--line);border-radius:12px;padding:16px 18px;font-size:14px}
+.box.warn{background:#fffaf3;border-color:#f0d5aa}
+footer{margin-top:40px;font-size:12.5px;color:var(--sub);border-top:1px solid var(--line);padding-top:18px}
+code{background:#eef5f3;padding:1px 5px;border-radius:4px;font-size:13px}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+  <span class="badge">入力は外に送りません（通信なし・このページの中だけで動きます）</span>
+  <h1>止まる所の下見</h1>
+  <p>自分の仕事を工程に分けて貼ると、AIに任せてよい工程と、人が見るべき工程を分けて数えます。</p>
+</div></header>
+
+<div class="wrap">
+
+<h2>やること</h2>
+<div class="box">
+いま毎回自分で指示を出している仕事を、1行ずつ工程に分けて貼ってください。<br>
+行の頭の「- 」「1. 」は付いていても大丈夫です。<br>
+判定は、止める理由を5つに絞った辞書で行います（お金が確定する／外に出る／消える・戻せない／人の情報が入る／相手に約束する）。
+</div>
+
+<h2>工程を貼る</h2>
+<textarea id="nyuryoku" spellcheck="false"></textarea>
+<div class="row">
+  <button onclick="run()">止まる所を数える</button>
+  <button class="sub" onclick="mihon()">見本を入れる</button>
+  <button class="sub" onclick="kara()">消す</button>
+</div>
+<p class="note">1行＝1工程です。「〜する」で終わる形にすると判定が安定します。</p>
+
+<div class="kekka" id="kekka">
+  <h2>結果</h2>
+  <div class="meter">
+    <div class="big" id="ritsu">—</div>
+    <div class="bar"><i class="go" id="barGo"></i><i class="stop" id="barStop"></i></div>
+    <div class="legend" id="legend"></div>
+  </div>
+  <ul class="list" id="list"></ul>
+  <div class="box warn" id="hint"></div>
+</div>
+
+<h2>止める理由は5つだけ</h2>
+<table id="jisho"></table>
+<p class="note">理由を増やすと、結局ぜんぶ止まって、放流する意味がなくなります。だから5つで止めています。</p>
+
+<h2>この数字の読み方</h2>
+<div class="box">
+<b>放流できる割合が高い＝良い、ではありません。</b>
+お金と送信をふくむ仕事なら、止まる所が半分近くあって当たり前です。<br><br>
+見てほしいのは、<b>止まる所が毎回同じ場所に固定されているか</b>です。<br>
+AIに毎回ぜんぶ任せて「ここは確認してください」と言わせると、言ってくる場所が回ごとに変わります。
+手元で3回同じ頼み方をして数えたところ、確認してほしいと言われた項目は7件・5件・3件。
+種類で数えると全部で7種類あり、3回すべてに出たのは3種類だけでした。
+「3社分が1枚に載った表を取引先にそのまま渡さないでください」という注意は、3回のうち2回しか出ませんでした。
+<br><br>
+<span style="color:var(--sub);font-size:13px">※ 上の数字は著者の手元（Mac・Claude Code・Sonnet）で2026年12月5日に測ったものです。
+モデルや頼み方を変えれば結果は変わります。回数も3回だけです。</span>
+</div>
+
+<footer>
+このページは記事の見本です。見本の会社名・取引先名・金額はすべて架空です。<br>
+入力した文字はこのページの中だけで処理していて、どこにも送っていません（通信する処理が入っていません）。<br>
+判定の辞書は記事に載せているものと同じです。語句を足せば自分の仕事に合わせられます。
+</footer>
+</div>
+
+<script src="senbiki_web.js"></script>
+<script>
+var MIHON = [
+ '売上明細を取引先ごとに集計する',
+ '先月の予定表から持ち越しの作業を取り出す',
+ '報告メール3通の本文を組む',
+ '翌月の作業予定表を組む',
+ 'メールの金額が明細と合っているか突き合わせる',
+ '相手に期日を約束している行を抜き出す',
+ 'メール3通を取引先に送信する'
+].join('\n');
+
+function mihon(){ document.getElementById('nyuryoku').value = MIHON; run(); }
+function kara(){ document.getElementById('nyuryoku').value=''; document.getElementById('kekka').style.display='none'; }
+
+function esc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+
+function run(){
+  var t = document.getElementById('nyuryoku').value;
+  var r = shindan(t);
+  var box = document.getElementById('kekka');
+  if(!r.zen){ box.style.display='none'; alert('工程を1行ずつ貼ってください。'); return; }
+  box.style.display='block';
+  document.getElementById('ritsu').innerHTML = r.horyu_ritsu + '%<small>が、人を待たずに進められる工程</small>';
+  document.getElementById('barGo').style.width = (r.horyu/r.zen*100)+'%';
+  document.getElementById('barStop').style.width = (r.tomaru/r.zen*100)+'%';
+  document.getElementById('legend').innerHTML =
+    '全部で <b>'+r.zen+'工程</b>。そのうち <b>'+r.horyu+'工程</b>は任せられます。<b>'+r.tomaru+'工程</b>は人が見てください。';
+
+  var ul = document.getElementById('list'); ul.innerHTML='';
+  r.kotei.forEach(function(k,i){
+    var li = document.createElement('li');
+    li.className = k.tomaru ? 'stop' : 'go';
+    var h = '<span class="tag '+(k.tomaru?'stop">止まる':'go">任せる')+'</span>'
+          + '<span class="gyo">'+esc(k.gyo)+'</span>';
+    if(k.tomaru){
+      h += '<div class="riyuu">'+k.riyuu.map(function(x){
+        return '<b>'+x.name+'</b>（当たった言葉: '+esc(x.atatta.join('・'))+'）<br>見る所: '+x.miru;
+      }).join('<br>')+'</div>';
+    }
+    li.innerHTML = h; ul.appendChild(li);
+  });
+
+  var hint = document.getElementById('hint');
+  if(r.tomaru === 0){
+    hint.innerHTML = '<b>止まる所が1つもありません。</b>お金・送信・削除をふくむ工程が、この一覧から抜けている可能性があります。'
+      + '仕事の最後は普通「相手に出す」で終わります。その行を足してから、もう一度数えてください。';
+  } else if(r.horyu === 0){
+    hint.innerHTML = '<b>全部止まっています。</b>工程の粒が大きすぎるかもしれません。'
+      + '「集計する」「下書きを作る」のように、お金や送信を含まない前半の作業を分けて書くと、任せられる所が出てきます。';
+  } else {
+    hint.innerHTML = '<b>止まる所が '+r.tomaru+' 箇所に決まりました。</b>次にやることは1つです。'
+      + 'この '+r.tomaru+' 箇所について「人は何を見るのか」を1行ずつ書いて、台帳に固定してください。'
+      + 'それが決まっていないと、AIは毎回ちがう場所で「確認してください」と言ってきます。';
+  }
+}
+
+(function(){
+  var t = document.getElementById('jisho');
+  var h = '<tr><th>止める理由</th><th>人が見る所</th><th>当たる言葉（記事の辞書と同じ）</th></tr>';
+  RUI.forEach(function(r){
+    h += '<tr><td style="color:'+r.iro+';font-weight:700;white-space:nowrap">'+r.name+'</td><td>'+r.miru+'</td><td style="color:#5b6b66">'+r.kotoba.join('・')+'</td></tr>';
+  });
+  t.innerHTML = h;
+  document.getElementById('nyuryoku').value = MIHON;
+  run();
+})();
+</script>
+</body>
+</html>
